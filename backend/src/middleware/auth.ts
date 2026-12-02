@@ -1,7 +1,10 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'default-secret';
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET && process.env.NODE_ENV === 'production') {
+  throw new Error('JWT_SECRET es obligatorio en producción');
+}
 
 export function authMiddleware(req: Request, res: Response, next: NextFunction): void {
   try {
@@ -12,7 +15,7 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
     }
 
     const token = authHeader.substring(7);
-    const decoded = jwt.verify(token, JWT_SECRET) as {
+    const decoded = jwt.verify(token, JWT_SECRET || 'default-secret') as {
       userId: string;
       tenantId: string;
       role: string;

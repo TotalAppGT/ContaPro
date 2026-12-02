@@ -77,7 +77,10 @@ router.post('/create-checkout', authMiddleware, async (req: Request, res: Respon
       monto,
       cupon: cupon?.codigo || null,
     });
-  } catch (e: any) { console.error('create-checkout:', e.message); res.status(500).json({ error: e.message }); }
+  } catch (e: any) {
+    console.error('create-checkout:', e);
+    res.status(500).json({ error: 'No se pudo crear el checkout' });
+  }
 });
 
 router.post('/webhook', async (req: Request, res: Response) => {
@@ -117,7 +120,10 @@ router.post('/webhook', async (req: Request, res: Response) => {
       if (tenantId) await pool.query("UPDATE tenants SET estado=$1, updated_at=NOW() WHERE id=$2", [cancelado ? 'cancelado' : 'suspendido', tenantId]);
     }
     res.json({ received: true });
-  } catch (e: any) { console.error('webhook:', e.message); res.status(500).json({ error: e.message }); }
+  } catch (e: any) {
+    console.error('webhook:', e);
+    res.status(500).json({ error: 'No se pudo procesar el webhook' });
+  }
 });
 
 router.get('/confirmar', authMiddleware, async (req: Request, res: Response) => {
@@ -128,22 +134,32 @@ router.get('/confirmar', authMiddleware, async (req: Request, res: Response) => 
       await pool.query("UPDATE tenants SET estado = 'activo', plan = $1, updated_at = NOW() WHERE id = $2", [result.rows[0].plan, tenantId]);
       res.json({ message: 'Pago confirmado. Suscripcion activada.' });
     } else { res.json({ message: 'Su cuenta ya esta activa.' }); }
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) {
+    console.error('confirmar:', e);
+    res.status(500).json({ error: 'No se pudo confirmar la suscripción' });
+  }
 });
 
 router.get('/simulate-payment', authMiddleware, async (req: Request, res: Response) => {
   try {
+    if (process.env.NODE_ENV === 'production' || process.env.ALLOW_SIMULATED_PAYMENTS !== 'true') {
+      res.status(404).json({ error: 'Ruta no disponible' });
+      return;
+    }
     if (!req.user || req.user.role !== 'admin') {
       res.status(403).json({ error: 'Solo el administrador de la plataforma puede simular pagos' });
       return;
     }
     const { sub_id } = req.query;
     if (!sub_id) { res.status(400).json({ error: 'sub_id requerido' }); return; }
-    const result = await pool.query("UPDATE subscriptions SET estado = 'activo', periodo_inicio = NOW(), periodo_fin = NOW() + INTERVAL '30 days' WHERE id = $1 RETURNING *", [sub_id]);
+    const result = await pool.query("UPDATE subscriptions SET estado = 'activo', periodo_inicio = NOW(), periodo_fin = NOW() + INTERVAL '30 days' WHERE id = $1 AND tenant_id = $2 RETURNING *", [sub_id, req.user.tenantId]);
     if (result.rows.length === 0) { res.status(404).json({ error: 'Suscripcion no encontrada' }); return; }
     await pool.query("UPDATE tenants SET estado = 'activo', plan = $1, updated_at = NOW() WHERE id = $2", [result.rows[0].plan, result.rows[0].tenant_id]);
     res.json({ message: 'Pago simulado exitosamente.', subscription: result.rows[0] });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) {
+    console.error('simulate-payment:', e);
+    res.status(500).json({ error: 'No se pudo simular el pago' });
+  }
 });
 
 router.get('/current', authMiddleware, async (req: Request, res: Response) => {
@@ -152,7 +168,10 @@ router.get('/current', authMiddleware, async (req: Request, res: Response) => {
     const result = await pool.query('SELECT * FROM subscriptions WHERE tenant_id = $1 ORDER BY created_at DESC LIMIT 1', [tenantId]);
     if (result.rows.length === 0) { res.json({ subscription: null, message: 'No hay suscripcion activa', planes: PLANS }); return; }
     res.json({ subscription: result.rows[0] });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) {
+    console.error('current-subscription:', e);
+    res.status(500).json({ error: 'No se pudo consultar la suscripción' });
+  }
 });
 
 export default router;

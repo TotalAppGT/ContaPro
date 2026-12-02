@@ -52,7 +52,7 @@ router.patch('/', async (req: Request, res: Response) => {
 
 router.get('/', async (req: Request, res: Response) => {
   try {
-    if (req.user!.rol !== 'admin') {
+    if (req.user!.role !== 'admin') {
       const result = await pool.query(
         `SELECT t.*, s.plan as plan_suscripcion, s.estado as estado_suscripcion, s.periodo_fin
          FROM tenants t

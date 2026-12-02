@@ -7,7 +7,10 @@ import { seedChartOfAccounts } from '../services/seedService';
 import { enviarEmail, emailBienvenida } from '../services/emailService';
 
 const router = Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'default-secret';
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET && process.env.NODE_ENV === 'production') {
+  throw new Error('JWT_SECRET es obligatorio en producción');
+}
 const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY || 'AIzaSyBtdzASSqHz2oirxJGl6deGkfIUBMUnO_c';
 
 function generateToken(user: {
@@ -19,7 +22,7 @@ function generateToken(user: {
 }): string {
   return jwt.sign(
     { userId: user.id, tenantId: user.tenant_id, role: user.rol, email: user.email, name: user.nombre },
-    JWT_SECRET,
+    JWT_SECRET || 'default-secret',
     { expiresIn: '24h' }
   );
 }
@@ -31,7 +34,7 @@ async function verifyFirebaseToken(firebaseToken: string): Promise<{ uid: string
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ idToken: firebaseToken }),
     });
-    const data = await res.json();
+    const data: any = await res.json();
     if (data.users && data.users[0]) {
       return { uid: data.users[0].localId, email: data.users[0].email };
     }

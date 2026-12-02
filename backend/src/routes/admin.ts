@@ -5,7 +5,10 @@ import { authMiddleware } from '../middleware/auth';
 import { requireRole } from '../middleware/requireRole';
 
 const router = Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'default-secret';
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET && process.env.NODE_ENV === 'production') {
+  throw new Error('JWT_SECRET es obligatorio en producción');
+}
 
 router.use(authMiddleware);
 router.use(requireRole('admin'));
@@ -148,7 +151,7 @@ router.get('/tenants/:id/switch', async (req: Request, res: Response) => {
 
     const token = jwt.sign(
       { userId: user.id, tenantId: tenant.id, role: user.rol, email: user.email, name: user.nombre },
-      JWT_SECRET,
+      JWT_SECRET || 'default-secret',
       { expiresIn: '4h' }
     );
 
